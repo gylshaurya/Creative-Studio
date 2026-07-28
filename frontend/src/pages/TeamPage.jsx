@@ -13,6 +13,7 @@ function TeamPage() {
     const [inviteId, setInviteId] = useState('')
     const [inviteRole, setInviteRole] = useState('DESIGNER')
     const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
 
     useEffect(() => {
         const fetchMembers = async () => {
@@ -25,6 +26,7 @@ function TeamPage() {
 
     const handleInvite = async (e) => {
         e.preventDefault()
+        setError('')
         const response = await apiFetch(`/studios/${studioId}/members/`, {
             method: 'POST',
             body: JSON.stringify({ user_id: parseInt(inviteId), role: inviteRole }),
@@ -34,7 +36,7 @@ function TeamPage() {
             setMembers([...members, newMember])
             setInviteId('')
         } else {
-            alert('Could not invite user. Check the user ID.')
+            setError('Could not invite user. Please verify the user ID.')
         }
     }
 
@@ -49,7 +51,6 @@ function TeamPage() {
     }
 
     const handleRemove = async (memberId) => {
-        if (!confirm('Remove this member?')) return
         const response = await apiFetch(`/studios/${studioId}/members/${memberId}/`, {
             method: 'DELETE',
         })
@@ -74,6 +75,8 @@ function TeamPage() {
                 <div className="section-header">
                     <h2 className="page-title">Team</h2>
                 </div>
+
+                {error && <p className="error-message" style={{ color: '#e53e3e', marginBottom: '12px' }}>{error}</p>}
 
                 {/* Invite form */}
                 <form onSubmit={handleInvite} className="inline-form">

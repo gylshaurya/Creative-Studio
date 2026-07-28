@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useParams } from 'react-router-dom'
 import { apiFetch } from '../api/fetch'
+import AttachmentSection from '../components/AttachmentSection'
 import './ProjectsPage.css'
 
 const ALLOWED_TRANSITIONS = {
@@ -15,27 +16,19 @@ const ALL_STAGES = ['DRAFT', 'REVIEW', 'REVISION', 'APPROVED', 'COMPLETED']
 
 function TaskModal({ task, studioId, projectId, onClose, onStageChange }) {
     const [comments, setComments] = useState([])
-    const [attachments, setAttachments] = useState([])
     const [commentText, setCommentText] = useState('')
-    const [attachmentLabel, setAttachmentLabel] = useState('')
     const [replyTo, setReplyTo] = useState(null)
     const [loadingComments, setLoadingComments] = useState(true)
-    const [loadingAttachments, setLoadingAttachments] = useState(true)
 
     const base = `/studios/${studioId}/projects/${projectId}/tasks/${task.id}`
 
     useEffect(() => {
-        const fetchDetails = async () => {
-            const [cRes, aRes] = await Promise.all([
-                apiFetch(`${base}/comments/`),
-                apiFetch(`${base}/attachments/`),
-            ])
+        const fetchComments = async () => {
+            const cRes = await apiFetch(`${base}/comments/`)
             if (cRes.ok) setComments(await cRes.json())
-            if (aRes.ok) setAttachments(await aRes.json())
             setLoadingComments(false)
-            setLoadingAttachments(false)
         }
-        fetchDetails()
+        fetchComments()
     }, [task.id])
 
     const handleAddComment = async () => {
@@ -51,19 +44,6 @@ function TaskModal({ task, studioId, projectId, onClose, onStageChange }) {
             setComments([...comments, newComment])
             setCommentText('')
             setReplyTo(null)
-        }
-    }
-
-    const handleAddAttachment = async () => {
-        if (!attachmentLabel.trim()) return
-        const res = await apiFetch(`${base}/attachments/`, {
-            method: 'POST',
-            body: JSON.stringify({ label: attachmentLabel }),
-        })
-        if (res.ok) {
-            const newAttachment = await res.json()
-            setAttachments([...attachments, newAttachment])
-            setAttachmentLabel('')
         }
     }
 
@@ -90,6 +70,14 @@ function TaskModal({ task, studioId, projectId, onClose, onStageChange }) {
                 )}
 
                 <div className="modal-body">
+                    {/* Integrated Attachment Section */}
+                    <AttachmentSection
+                        studioId={studioId}
+                        projectId={projectId}
+                        taskId={task.id}
+                    />
+
+                    {/* Comments Section */}
                     <div className="modal-section">
                         <h4 className="modal-section-title">Comments</h4>
 
@@ -142,38 +130,6 @@ function TaskModal({ task, studioId, projectId, onClose, onStageChange }) {
                             <button className="btn-primary" onClick={handleAddComment}>Post</button>
                         </div>
                     </div>
-
-                    <div className="modal-section">
-                        <h4 className="modal-section-title">Attachments</h4>
-
-                        {loadingAttachments
-                            ? <p className="empty">Loading...</p>
-                            : attachments.length === 0
-                                ? <p className="empty">No attachments yet.</p>
-                                : (
-                                    <div className="attachments-list">
-                                        {attachments.map(a => (
-                                            <div key={a.id} className="attachment-item">
-                                                <span className="attachment-icon">📎</span>
-                                                <span className="attachment-label">{a.label}</span>
-                                                <span className="attachment-by">{a.added_by_name || a.added_by}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )
-                        }
-
-                        <div className="modal-input-row">
-                            <input
-                                className="modal-input"
-                                placeholder="Attachment label..."
-                                value={attachmentLabel}
-                                onChange={e => setAttachmentLabel(e.target.value)}
-                                onKeyDown={e => e.key === 'Enter' && handleAddAttachment()}
-                            />
-                            <button className="btn-primary" onClick={handleAddAttachment}>Add</button>
-                        </div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -189,6 +145,7 @@ function ProjectDetailPage() {
     const [loading, setLoading] = useState(true)
     const [stageFilter, setStageFilter] = useState('ALL')
     const [selectedTask, setSelectedTask] = useState(null)
+    const [error, setError] = useState('')
 
     useEffect(() => {
         const fetchData = async () => {
@@ -205,6 +162,7 @@ function ProjectDetailPage() {
 
     const handleCreateTask = async (e) => {
         e.preventDefault()
+        setError('')
         const response = await apiFetch(`/studios/${studioId}/projects/${projectId}/tasks/`, {
             method: 'POST',
             body: JSON.stringify(form),
@@ -214,11 +172,14 @@ function ProjectDetailPage() {
             setTasks([...tasks, newTask])
             setShowForm(false)
             setForm({ title: '', priority: 'MEDIUM', deadline: '' })
+        } else {
+            setError('Failed to create task.')
         }
     }
 
     const handleStageChange = async (taskId, newStage, e) => {
         e.stopPropagation()
+        setError('')
         const response = await apiFetch(
             `/studios/${studioId}/projects/${projectId}/tasks/${taskId}/`,
             {
@@ -231,7 +192,7 @@ function ProjectDetailPage() {
             setTasks(tasks.map(t => t.id === taskId ? updated : t))
             if (selectedTask?.id === taskId) setSelectedTask(updated)
         } else {
-            alert('Stage transition not allowed')
+            setError('Stage transition not allowed.')
         }
     }
 
@@ -261,6 +222,8 @@ function ProjectDetailPage() {
                         {showForm ? 'Cancel' : '+ New Task'}
                     </button>
                 </div>
+
+                {error && <p className="error-message" style={{ color: '#e53e3e', margin: '10px 0' }}>{error}</p>}
 
                 {showForm && (
                     <form onSubmit={handleCreateTask} className="inline-form">
