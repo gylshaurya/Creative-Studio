@@ -21,7 +21,7 @@ class TaskSerializer(serializers.ModelSerializer):
             'stage', 'priority', 'deadline', 'tags', 'attachments',
             'created_by', 'created_at', 'updated_at'
         ]
-        read_only_fields = ['id', 'project', 'created_by', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'project', 'created_by', 'created_at', 'updated_at','attachments']
 
     def validate(self, data):
         if self.instance is not None and 'stage' in data:
