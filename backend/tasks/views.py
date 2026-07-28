@@ -1,9 +1,13 @@
-from rest_framework import viewsets
+from rest_framework import viewsets, parsers
 from rest_framework.permissions import IsAuthenticated
-from .models import Task
-from .serializers import TaskSerializer
-from .filters import TaskFilter
+from django_filters.rest_framework import DjangoFilterBackend
+from rest_framework.filters import SearchFilter, OrderingFilter
 from drf_spectacular.utils import extend_schema, OpenApiParameter
+
+from .models import Task, Attachment
+from .serializers import TaskSerializer, AttachmentSerializer
+from .filters import TaskFilter
+
 
 @extend_schema(parameters=[
     OpenApiParameter(name='stage', description='Filter by stage', required=False, type=str),
@@ -15,6 +19,7 @@ from drf_spectacular.utils import extend_schema, OpenApiParameter
 class TaskViewSet(viewsets.ModelViewSet):
     serializer_class = TaskSerializer
     permission_classes = [IsAuthenticated]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
     filterset_class = TaskFilter
     search_fields = ['title', 'description']
     ordering_fields = ['priority', 'deadline', 'created_at']
@@ -31,12 +36,11 @@ class TaskViewSet(viewsets.ModelViewSet):
         project = Project.objects.get(pk=self.kwargs['project_pk'])
         serializer.save(project=project, created_by=self.request.user)
 
-from .models import Task, Attachment
-from .serializers import TaskSerializer, AttachmentSerializer
 
 class AttachmentViewSet(viewsets.ModelViewSet):
     serializer_class = AttachmentSerializer
     permission_classes = [IsAuthenticated]
+    parser_classes = [parsers.MultiPartParser, parsers.FormParser]
 
     def get_queryset(self):
         return Attachment.objects.filter(task_id=self.kwargs['task_pk'])
