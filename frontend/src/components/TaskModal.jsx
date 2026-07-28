@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { apiFetch } from '../api/fetch'
+import AttachmentSection from './AttachmentSection'
 import './TaskModal.css'
 
 function TaskModal({ task, studioId, projectId, onClose, onTaskUpdate }) {
@@ -65,6 +66,14 @@ function TaskModal({ task, studioId, projectId, onClose, onTaskUpdate }) {
                     <p className="modal-description">{task.description}</p>
                 )}
 
+                {/* Attachments Section */}
+                <AttachmentSection 
+                    studioId={studioId} 
+                    projectId={projectId} 
+                    taskId={task.id} 
+                />
+
+                {/* Comments Section */}
                 <div className="modal-section">
                     <p className="modal-section-title">Comments</p>
                     {comments.length === 0
