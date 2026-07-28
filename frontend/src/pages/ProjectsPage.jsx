@@ -10,20 +10,31 @@ function ProjectsPage() {
     const [showForm, setShowForm] = useState(false)
     const [form, setForm] = useState({ name: '', type: 'POSTER', deadline: '' })
     const [loading, setLoading] = useState(true)
+    const [submitting, setSubmitting] = useState(false)
+    const [error, setError] = useState('')
     const navigate = useNavigate()
 
     useEffect(() => {
         const fetchStudios = async () => {
-            const response = await apiFetch('/studios/')
-            if (response.ok) {
-                const data = await response.json()
-                setStudios(data)
+            try {
+                const response = await apiFetch('/studios/')
+                if (response.ok) {
+                    const data = await response.json()
+                    setStudios(data)
 
-                if (data.length > 0) {
-                    setSelectedStudio(data[0])
+                    if (data && data.length > 0) {
+                        setSelectedStudio(data[0])
+                    } else {
+                        setError('No studios found. Please create or join a studio first.')
+                    }
+                } else {
+                    setError('Failed to fetch studios.')
                 }
+            } catch (err) {
+                setError('An error occurred while loading studios.')
+            } finally {
+                setLoading(false)
             }
-            setLoading(false)
         }
         fetchStudios()
     }, [])
@@ -42,15 +53,39 @@ function ProjectsPage() {
 
     const handleCreate = async (e) => {
         e.preventDefault()
-        const response = await apiFetch(`/studios/${selectedStudio.id}/projects/`, {
-            method: 'POST',
-            body: JSON.stringify(form),
-        })
-        if (response.ok) {
-            const newProject = await response.json()
-            setProjects([...projects, newProject])
-            setShowForm(false)
-            setForm({ name: '', type: 'POSTER', deadline: '' })
+
+        // 🛑 Safeguard: check if selectedStudio exists
+        if (!selectedStudio || !selectedStudio.id) {
+            setError('Cannot create a project: No active studio selected.')
+            return
+        }
+
+        setError('')
+        setSubmitting(true)
+
+        try {
+            const response = await apiFetch(`/studios/${selectedStudio.id}/projects/`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    name: form.name,
+                    type: form.type,
+                    ...(form.deadline ? { deadline: form.deadline } : {})
+                }),
+            })
+
+            if (response.ok) {
+                const newProject = await response.json()
+                setProjects([...projects, newProject])
+                setShowForm(false)
+                setForm({ name: '', type: 'POSTER', deadline: '' })
+            } else {
+                const errData = await response.json().catch(() => ({}))
+                setError(errData.detail || 'Failed to create project. Please verify required fields.')
+            }
+        } catch (err) {
+            setError('An unexpected error occurred while creating project.')
+        } finally {
+            setSubmitting(false)
         }
     }
 
@@ -63,7 +98,7 @@ function ProjectsPage() {
                 <nav className="nav-links">
                     <a href="/dashboard">Dashboard</a>
                     <a href="/projects" className="active">Projects</a>
-                    <a href={`/team/${selectedStudio?.id}`}>Team</a>
+                    {selectedStudio && <a href={`/team/${selectedStudio.id}`}>Team</a>}
                 </nav>
             </header>
 
@@ -92,6 +127,8 @@ function ProjectsPage() {
                     </button>
                 </div>
 
+                {error && <p className="error-message" style={{ color: '#e53e3e', marginBottom: '12px' }}>{error}</p>}
+
                 {/* Create project form */}
                 {showForm && (
                     <form onSubmit={handleCreate} className="inline-form">
@@ -115,33 +152,36 @@ function ProjectsPage() {
                             value={form.deadline}
                             onChange={e => setForm({ ...form, deadline: e.target.value })}
                         />
-                        <button type="submit" className="btn-primary">Create</button>
+                        <button type="submit" className="btn-primary" disabled={submitting || !selectedStudio}>
+                            {submitting ? 'Creating...' : 'Create'}
+                        </button>
                     </form>
                 )}
 
                 {/* Projects list */}
-                {projects.length === 0
-                    ? <p className="empty">No projects yet.</p>
-                    : (
-                        <div className="projects-list">
-                            {projects.map(project => (
-                                <div
-                                    key={project.id}
-                                    className="project-row"
-                                    onClick={() => navigate(`/projects/${selectedStudio.id}/${project.id}`)}
-                                >
-                                    <div>
-                                        <p className="project-name">{project.name}</p>
-                                        <p className="project-sub">{project.type} {project.deadline ? `· Due ${project.deadline}` : ''}</p>
-                                    </div>
-                                    <span className={`tag status-${project.status.toLowerCase()}`}>
-                                        {project.status}
-                                    </span>
+                {!selectedStudio ? (
+                    <p className="empty">Please select or create a Studio first.</p>
+                ) : projects.length === 0 ? (
+                    <p className="empty">No projects yet.</p>
+                ) : (
+                    <div className="projects-list">
+                        {projects.map(project => (
+                            <div
+                                key={project.id}
+                                className="project-row"
+                                onClick={() => navigate(`/projects/${selectedStudio.id}/${project.id}`)}
+                            >
+                                <div>
+                                    <p className="project-name">{project.name}</p>
+                                    <p className="project-sub">{project.type} {project.deadline ? `· Due ${project.deadline}` : ''}</p>
                                 </div>
-                            ))}
-                        </div>
-                    )
-                }
+                                <span className={`tag status-${(project.status || 'DRAFT').toLowerCase()}`}>
+                                    {project.status || 'DRAFT'}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                )}
             </main>
         </div>
     )
