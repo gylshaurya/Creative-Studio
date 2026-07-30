@@ -11,19 +11,15 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from projects.views import DashboardView
 
 urlpatterns = [
-    # Core Administration
     path('admin/', admin.site.urls),
     
-    # Authentication Management
     path('api/auth/', include('users.urls')),
     path('api/auth/token/', TokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/auth/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     
-    # API Documentation Schema
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/schema/swagger/', SpectacularSwaggerView.as_view(url_name='schema')),
     
-    # Unified App Workspace Endpoints
     path('api/', include('studios.urls')),
     path('api/', include('projects.urls')),
     path('api/', include('notifications.urls')),

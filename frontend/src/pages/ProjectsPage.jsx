@@ -8,7 +8,9 @@ function ProjectsPage() {
     const [projects, setProjects] = useState([])
     const [selectedStudio, setSelectedStudio] = useState(null)
     const [showForm, setShowForm] = useState(false)
+    const [showStudioForm, setShowStudioForm] = useState(false)
     const [form, setForm] = useState({ name: '', type: 'POSTER', deadline: '' })
+    const [studioForm, setStudioForm] = useState({ name: '' })
     const [loading, setLoading] = useState(true)
     const navigate = useNavigate()
 
@@ -42,6 +44,7 @@ function ProjectsPage() {
 
     const handleCreate = async (e) => {
         e.preventDefault()
+        if (!selectedStudio) return
         const response = await apiFetch(`/studios/${selectedStudio.id}/projects/`, {
             method: 'POST',
             body: JSON.stringify(form),
@@ -51,6 +54,22 @@ function ProjectsPage() {
             setProjects([...projects, newProject])
             setShowForm(false)
             setForm({ name: '', type: 'POSTER', deadline: '' })
+        }
+    }
+
+    const handleCreateStudio = async (e) => {
+        e.preventDefault()
+        const response = await apiFetch('/studios/', {
+            method: 'POST',
+            body: JSON.stringify(studioForm),
+        })
+        if (response.ok) {
+            const newStudio = await response.json()
+            setStudios([...studios, newStudio])
+            setSelectedStudio(newStudio)
+            setProjects([])
+            setShowStudioForm(false)
+            setStudioForm({ name: '' })
         }
     }
 
@@ -87,13 +106,30 @@ function ProjectsPage() {
                     <h2 className="page-title">
                         {selectedStudio ? selectedStudio.name : 'Projects'}
                     </h2>
-                    <button className="btn-primary" onClick={() => setShowForm(!showForm)}>
-                        {showForm ? 'Cancel' : '+ New Project'}
-                    </button>
+                    <div className="nav-links">
+                        <button className="btn-primary" onClick={() => setShowStudioForm(!showStudioForm)}>
+                            {showStudioForm ? 'Cancel' : '+ New Studio'}
+                        </button>
+                        <button className="btn-primary" onClick={() => setShowForm(!showForm)} disabled={!selectedStudio}>
+                            {showForm ? 'Cancel' : '+ New Project'}
+                        </button>
+                    </div>
                 </div>
 
+                {showStudioForm && (
+                    <form onSubmit={handleCreateStudio} className="inline-form">
+                        <input
+                            placeholder="Studio name"
+                            value={studioForm.name}
+                            onChange={e => setStudioForm({ name: e.target.value })}
+                            required
+                        />
+                        <button type="submit" className="btn-primary">Create Studio</button>
+                    </form>
+                )}
+
                 {/* Create project form */}
-                {showForm && (
+                {showForm && selectedStudio && (
                     <form onSubmit={handleCreate} className="inline-form">
                         <input
                             placeholder="Project name"

@@ -184,20 +184,23 @@ function ProjectDetailPage() {
     const { studioId, projectId } = useParams()
     const [project, setProject] = useState(null)
     const [tasks, setTasks] = useState([])
+    const [members, setMembers] = useState([])
     const [showForm, setShowForm] = useState(false)
-    const [form, setForm] = useState({ title: '', priority: 'MEDIUM', deadline: '' })
+    const [form, setForm] = useState({ title: '', priority: 'MEDIUM', deadline: '', assignee: '' })
     const [loading, setLoading] = useState(true)
     const [stageFilter, setStageFilter] = useState('ALL')
     const [selectedTask, setSelectedTask] = useState(null)
 
     useEffect(() => {
         const fetchData = async () => {
-            const [projRes, taskRes] = await Promise.all([
+            const [projRes, taskRes, memberRes] = await Promise.all([
                 apiFetch(`/studios/${studioId}/projects/${projectId}/`),
                 apiFetch(`/studios/${studioId}/projects/${projectId}/tasks/`),
+                apiFetch(`/studios/${studioId}/members/`),
             ])
             if (projRes.ok) setProject(await projRes.json())
             if (taskRes.ok) setTasks(await taskRes.json())
+            if (memberRes.ok) setMembers(await memberRes.json())
             setLoading(false)
         }
         fetchData()
@@ -205,15 +208,19 @@ function ProjectDetailPage() {
 
     const handleCreateTask = async (e) => {
         e.preventDefault()
+        const payload = {
+            ...form,
+            assignee: form.assignee ? Number(form.assignee) : null,
+        }
         const response = await apiFetch(`/studios/${studioId}/projects/${projectId}/tasks/`, {
             method: 'POST',
-            body: JSON.stringify(form),
+            body: JSON.stringify(payload),
         })
         if (response.ok) {
             const newTask = await response.json()
             setTasks([...tasks, newTask])
             setShowForm(false)
-            setForm({ title: '', priority: 'MEDIUM', deadline: '' })
+            setForm({ title: '', priority: 'MEDIUM', deadline: '', assignee: '' })
         }
     }
 
@@ -278,6 +285,17 @@ function ProjectDetailPage() {
                             <option value="MEDIUM">Medium</option>
                             <option value="HIGH">High</option>
                         </select>
+                        <select
+                            value={form.assignee}
+                            onChange={e => setForm({ ...form, assignee: e.target.value })}
+                        >
+                            <option value="">Unassigned</option>
+                            {members.map(member => (
+                                <option key={member.user.id} value={member.user.id}>
+                                    {member.user.username}
+                                </option>
+                            ))}
+                        </select>
                         <input
                             type="date"
                             value={form.deadline}
@@ -312,6 +330,9 @@ function ProjectDetailPage() {
                                 >
                                     <div className="task-info">
                                         <p className="task-name">{task.title}</p>
+                                        {task.assignee_name && (
+                                            <p className="project-sub">Assigned to {task.assignee_name}</p>
+                                        )}
                                         {task.deadline && (
                                             <p className="project-sub">Due {task.deadline}</p>
                                         )}
