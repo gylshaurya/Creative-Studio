@@ -14,8 +14,11 @@ export const getAccessToken = () => localStorage.getItem('access')
 export const getRefreshToken = () => localStorage.getItem('refresh')
 
 export async function apiFetch(path, options = {}) {
+    const isFormData = options.body instanceof FormData
+
     const headers = {
-        'Content-Type': 'application/json',
+        // Only set Content-Type to application/json if body is NOT FormData
+        ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
         ...options.headers,
     }
 

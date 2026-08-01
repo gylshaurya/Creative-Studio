@@ -9,6 +9,8 @@ from django.urls import path, include
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from projects.views import DashboardView
+from django.conf import settings
+from django.conf.urls.static import static
 
 urlpatterns = [
     # Core Administration
@@ -28,4 +30,9 @@ urlpatterns = [
     path('api/', include('projects.urls')),
     path('api/', include('notifications.urls')),
     path('api/dashboard/', DashboardView.as_view()),
+    path('api/', include('tasks.urls')),
+
+    
 ]
+
+urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
