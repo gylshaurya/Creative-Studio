@@ -24,6 +24,15 @@ class TaskSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'project', 'created_by', 'created_at', 'updated_at','attachments']
 
     def validate(self, data):
+        project = self.context.get('project') or getattr(self.instance, 'project', None)
+        assignee = data.get('assignee')
+        if assignee and project:
+            is_member = project.studio.members.filter(user=assignee).exists()
+            if not is_member:
+                raise serializers.ValidationError({
+                    'assignee': 'Assignee must be a member of this studio.'
+                })
+
         if self.instance is not None and 'stage' in data:
             current_stage = self.instance.stage
             new_stage = data['stage']

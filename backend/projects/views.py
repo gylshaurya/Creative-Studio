@@ -1,8 +1,10 @@
 from rest_framework import viewsets
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from .models import Project
 from .serializers import ProjectSerializer
 from studios.models import StudioMember
+from studios.permissions import IsProjectLead, IsStudioMember
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from django.utils import timezone
@@ -15,13 +17,25 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Project.objects.filter(
+            studio_id=self.kwargs['studio_pk'],
             studio__members__user=self.request.user
         )
 
     def perform_create(self, serializer):
         from studios.models import Studio
         studio = Studio.objects.get(pk=self.kwargs['studio_pk'])
+        is_member = StudioMember.objects.filter(
+            studio=studio,
+            user=self.request.user
+        ).exists()
+        if not is_member:
+            raise PermissionDenied('You are not a member of this studio.')
         serializer.save(studio=studio, created_by=self.request.user)
+
+    def get_permissions(self):
+        if self.action in ['create', 'update', 'partial_update', 'destroy']:
+            return [IsAuthenticated(), IsProjectLead()]
+        return [IsAuthenticated(), IsStudioMember()]
 
 class DashboardView(APIView):
     permission_classes = [IsAuthenticated]

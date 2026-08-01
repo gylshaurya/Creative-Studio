@@ -29,7 +29,6 @@ export async function apiFetch(path, options = {}) {
 
     let response = await fetch(`${BASE_URL}${path}`, { ...options, headers })
 
-    // Token expired — try refreshing
     if (response.status === 401) {
         const refresh = getRefreshToken()
         if (!refresh) {

@@ -1,4 +1,5 @@
 from rest_framework import viewsets, status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from .models import Studio, StudioMember
@@ -33,13 +34,23 @@ class StudioMemberViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        return StudioMember.objects.filter(studio_id=self.kwargs['studio_pk'])
+        return StudioMember.objects.filter(
+            studio_id=self.kwargs['studio_pk'],
+            studio__members__user=self.request.user
+        )
 
     def perform_create(self, serializer):
         studio = Studio.objects.get(pk=self.kwargs['studio_pk'])
+        is_admin = StudioMember.objects.filter(
+            studio=studio,
+            user=self.request.user,
+            role=StudioMember.ADMIN
+        ).exists()
+        if not is_admin:
+            raise PermissionDenied('Only studio admins can add members.')
         serializer.save(studio=studio)
 
     def get_permissions(self):
         if self.action in ['create', 'destroy', 'update', 'partial_update']:
             return [IsAuthenticated(), IsStudioAdmin()]
-        return [IsAuthenticated()]
+        return [IsAuthenticated(), IsStudioMember()]
